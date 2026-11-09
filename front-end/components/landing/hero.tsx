@@ -8,6 +8,8 @@ import { useAuthUser } from "@/components/auth/use-auth-user";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+import { DashboardLink } from "./dashboard-link";
+
 const PRODUCER_HREF = "#producers";
 const BUYER_HREF = "#buyers";
 
@@ -84,14 +86,22 @@ export function Hero() {
             Buyers
           </a>
           {/* Hide the button while auth is loading to prevent a label flash */}
-          {!loading && (
-            <Link
-              href={ctaHref}
-              className="ml-1 inline-flex min-h-10 items-center rounded-md bg-paper px-4 text-sm font-semibold text-ink transition-colors duration-200 ease-out hover:bg-sage-soft focus-visible:ring-3 focus-visible:ring-paper/60 focus-visible:outline-none md:ml-2"
-            >
-              {ctaLabel}
-            </Link>
-          )}
+          {!loading &&
+            (signedIn ? (
+              <DashboardLink
+                href="/dashboard"
+                className="ml-1 inline-flex min-h-10 items-center rounded-md bg-paper px-4 text-sm font-semibold text-ink transition-colors duration-200 ease-out hover:bg-sage-soft focus-visible:ring-3 focus-visible:ring-paper/60 focus-visible:outline-none md:ml-2"
+              >
+                {ctaLabel}
+              </DashboardLink>
+            ) : (
+              <Link
+                href={ctaHref}
+                className="ml-1 inline-flex min-h-10 items-center rounded-md bg-paper px-4 text-sm font-semibold text-ink transition-colors duration-200 ease-out hover:bg-sage-soft focus-visible:ring-3 focus-visible:ring-paper/60 focus-visible:outline-none md:ml-2"
+              >
+                {ctaLabel}
+              </Link>
+            ))}
         </nav>
       </header>
 
@@ -111,17 +121,31 @@ export function Hero() {
           they load the truck.
         </p>
 
-        <Link
-          href={ctaHref}
-          className={cn(
-            buttonVariants({ variant: "highlight" }),
-            ON_DARK_FOCUS,
-            ENTER,
-            "mt-6 w-full motion-safe:delay-200 sm:w-auto",
-          )}
-        >
-          {ctaLabel}
-        </Link>
+        {signedIn ? (
+          <DashboardLink
+            href="/dashboard"
+            className={cn(
+              buttonVariants({ variant: "highlight" }),
+              ON_DARK_FOCUS,
+              ENTER,
+              "mt-6 w-full motion-safe:delay-200 sm:w-auto",
+            )}
+          >
+            {ctaLabel}
+          </DashboardLink>
+        ) : (
+          <Link
+            href={ctaHref}
+            className={cn(
+              buttonVariants({ variant: "highlight" }),
+              ON_DARK_FOCUS,
+              ENTER,
+              "mt-6 w-full motion-safe:delay-200 sm:w-auto",
+            )}
+          >
+            {ctaLabel}
+          </Link>
+        )}
       </div>
     </section>
   );

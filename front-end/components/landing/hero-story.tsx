@@ -120,7 +120,8 @@ function buildTimeline(root: HTMLElement, isDesktop: boolean) {
       pin: true,
       pinSpacing: true,
       start: "top top",
-      end: `+=${isDesktop ? 250 : 180}%`,
+      // Extra runway lets the story soften away before the next paper scene arrives.
+      end: `+=${isDesktop ? 285 : 205}%`,
       scrub: 0.8,
       invalidateOnRefresh: true,
     },
@@ -173,8 +174,23 @@ function buildTimeline(root: HTMLElement, isDesktop: boolean) {
   at += TURN_DURATION;
   second.forEach(reveal);
 
-  // 0.95 to 1.00: hold before the pin releases.
+  // 0.95 to 1.00: let the completed story breathe before its exit transition.
   timeline.set({}, {}, 1);
+  // The story lifts out of focus into the paper background. Because this is part
+  // of the same scrubbed pin, the handoff tracks the visitor's scroll precisely.
+  timeline.to(
+    stage,
+    {
+      yPercent: -2.5,
+      scale: 0.975,
+      opacity: 0,
+      filter: "blur(7px)",
+      transformOrigin: "50% 45%",
+      duration: 0.14,
+      ease: "power1.in",
+    },
+    1,
+  );
   syncPayout();
   return timeline;
 }

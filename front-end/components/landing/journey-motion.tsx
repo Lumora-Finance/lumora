@@ -2,136 +2,111 @@
 
 import { type ReactNode, useRef } from "react";
 
-import { formatNaira } from "@/lib/format";
-import {
-  fx,
-  gsap,
-  panelEntrance,
-  playOnEnter,
-  ScrollTrigger,
-  useGSAP,
-} from "@/lib/gsap/effects";
+import { gsap, refreshTriggers, ScrollTrigger, useGSAP } from "@/lib/gsap/effects";
 
-const PAYOUT = 323400;
-const HOLD = 0.06;
-/** How far along the track each panel is close enough to centre to play its moment. */
-const CENTRED_AT = [0, 0.42, 0.85];
+const DESKTOP_TOP = 96;
+const MOBILE_TOP = 72;
+const DESKTOP_STEP = 28;
+const MOBILE_STEP = 16;
 
-/** Each panel's moment, paused until that panel arrives. */
-function buildMoments(root: HTMLElement) {
-  const q = gsap.utils.selector(root);
-  const listing = q("[data-listing]")[0];
-  const listingText = q("[data-listing-text]")[0];
-  const payout = q("[data-payout]")[0];
-  const fullListing = listingText.textContent ?? "";
+function buildCardMotion(
+  root: HTMLElement,
+  cards: HTMLElement[],
+  mobile: boolean,
+  contextSafe: (callback: () => void) => () => void,
+) {
+  cards.forEach((card, index) => {
+    const content = gsap.utils.toArray<HTMLElement>("[data-journey-enter]", card);
+    const photo = card.querySelector<HTMLElement>("[data-journey-photo]");
 
-  const posted = gsap
-    .timeline({ paused: true })
-    .fromTo(listing, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: "power2.out" })
-    .add(fx("typeIn", listingText, { text: fullListing, perCharacter: 0.035 }), 0.25);
-
-  const booked = gsap
-    .timeline({ paused: true })
-    .add(fx("kernelRise", q("[data-kernel]")[0]), 0)
-    .add(fx("ledgerDraw", q("[data-ledger]")), 0.7);
-
-  const paid = gsap
-    .timeline({ paused: true })
-    .add(fx("countUp", payout, { from: 0, to: PAYOUT, format: "naira" }), 0)
-    .fromTo(q("[data-paid]"), { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "none" }, 0.9);
-
-  return {
-    moments: [posted, booked, paid],
-    // A timeline's revert doesn't restore text, so the finished words go back by hand.
-    restoreText: () => {
-      listingText.textContent = fullListing;
-      payout.textContent = formatNaira(PAYOUT);
-    },
-  };
-}
-
-function buildPinnedJourney(root: HTMLElement) {
-  const q = gsap.utils.selector(root);
-  const track = q("[data-journey-track]")[0];
-  const { moments, restoreText } = buildMoments(root);
-
-  root.dataset.live = "";
-  q("[data-journey-panel]").forEach((panel) => panelEntrance(panel, root));
-
-  // Reads the timeline rather than the scrollbar, so moments match what's on screen.
-  const syncToTrack = () => {
-    const travelled = gsap.utils.clamp(0, 1, timeline.time() - HOLD);
-    moments.forEach((moment, index) => {
-      if (travelled >= CENTRED_AT[index] && moment.paused()) moment.play();
-    });
-  };
-
-  const timeline = gsap.timeline({
-    defaults: { ease: "none" },
-    onUpdate: syncToTrack,
-    scrollTrigger: {
-      trigger: root,
-      pin: true,
-      start: "top top",
-      end: () => `+=${window.innerHeight * 2.5}`,
-      scrub: 0.8,
-      invalidateOnRefresh: true,
-      onEnter: () => moments[0].play(),
-    },
-  });
-
-  timeline
-    .to(
-      track,
-      { xPercent: () => -100 * (1 - root.clientWidth / track.offsetWidth), duration: 1 },
-      HOLD,
-    )
-    .set({}, {}, 1 + HOLD * 2);
-
-  return () => {
-    delete root.dataset.live;
-    restoreText();
-  };
-}
-
-function buildStackedJourney(root: HTMLElement) {
-  const { moments, restoreText } = buildMoments(root);
-
-  gsap.utils.toArray<HTMLElement>("[data-journey-step]", root).forEach((step, index) => {
-    const panel = step.querySelector("[data-journey-panel]");
-    if (panel) panelEntrance(panel, step);
     ScrollTrigger.create({
-      trigger: step,
-      start: "top 70%",
+      trigger: card,
+      start: "top 82%",
       once: true,
-      onEnter: () => moments[index].play(),
+      onEnter: contextSafe(() => {
+        gsap.fromTo(
+          content,
+          { autoAlpha: 0, y: 16 },
+          { autoAlpha: 1, y: 0, duration: 0.5, ease: "power2.out", stagger: 0.06 },
+        );
+      }),
     });
+
+    if (photo) {
+      gsap.fromTo(
+        photo,
+        { yPercent: -6, scale: 1.12 },
+        {
+          yPercent: 6,
+          scale: 1.12,
+          ease: "none",
+          scrollTrigger: {
+            trigger: card,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: true,
+            invalidateOnRefresh: true,
+          },
+        },
+      );
+    }
+
+    const next = cards[index + 1];
+    if (!next) return;
+    const top = mobile
+      ? MOBILE_TOP + (index + 1) * MOBILE_STEP
+      : DESKTOP_TOP + (index + 1) * DESKTOP_STEP;
+
+    gsap.fromTo(
+      card,
+      { scale: 1, y: 0, filter: "brightness(1)" },
+      {
+        scale: mobile ? 0.98 : 0.965,
+        y: mobile ? -4 : -10,
+        filter: "brightness(0.8)",
+        ease: "none",
+        transformOrigin: "50% 0%",
+        scrollTrigger: {
+          trigger: next,
+          start: "top bottom",
+          end: `top ${top}px`,
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+      },
+    );
   });
 
-  return restoreText;
+  const images = Array.from(root.querySelectorAll("img"));
+  const refresh = () => refreshTriggers();
+  images.forEach((image) => image.addEventListener("load", refresh));
+  return () => images.forEach((image) => image.removeEventListener("load", refresh));
 }
-
-/** The pinned, sideways journey on desktop. Phones and reduced motion get a plain stack. */
+/** CSS owns the sticky stack; ScrollTrigger only animates the card being covered. */
 export function JourneyMotion({ children }: { children: ReactNode }) {
   const scope = useRef<HTMLElement>(null);
 
   useGSAP(
-    () => {
+    (_, contextSafe) => {
       const root = scope.current;
       if (!root) return;
 
+      const cards = gsap.utils.toArray<HTMLElement>("[data-journey-card]", root);
       const media = gsap.matchMedia();
-      media.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () =>
-        buildPinnedJourney(root),
-      );
-      media.add("(max-width: 767px) and (prefers-reduced-motion: no-preference)", () =>
-        buildStackedJourney(root),
-      );
-      media.add("(prefers-reduced-motion: reduce)", () => {
-        gsap.utils.toArray<HTMLElement>("[data-journey-step]", root).forEach((step) => {
-          playOnEnter(fx("riseIn", step, { stagger: 0 }), step);
-        });
+
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const responsive = gsap.matchMedia();
+        responsive.add(
+          {
+            desktop: "(min-width: 769px)",
+            mobile: "(max-width: 768px)",
+          },
+          (context) =>
+            buildCardMotion(root, cards, Boolean(context.conditions?.mobile), contextSafe),
+        );
+        return () => responsive.revert();
       });
+
       return () => media.revert();
     },
     { scope },
@@ -143,7 +118,7 @@ export function JourneyMotion({ children }: { children: ReactNode }) {
       id="how-it-works"
       data-bg="field"
       data-journey
-      className="relative py-10 lg:py-16"
+      className="relative bg-[#14201B] py-12 text-[#F2F3EF] md:py-16"
     >
       {children}
     </section>
