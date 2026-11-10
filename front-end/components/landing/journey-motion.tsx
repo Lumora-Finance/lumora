@@ -89,7 +89,7 @@ export function JourneyMotion({ children }: { children: ReactNode }) {
   useGSAP(
     (_, contextSafe) => {
       const root = scope.current;
-      if (!root) return;
+      if (!root || !contextSafe) return;
 
       const cards = gsap.utils.toArray<HTMLElement>("[data-journey-card]", root);
       const media = gsap.matchMedia();
